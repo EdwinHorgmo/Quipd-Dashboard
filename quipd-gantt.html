@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quipd · Gantt-oversikt Tønsberg 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/recharts/2.12.7/Recharts.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap');
+
+  :root {
+    --bg0: #020617;
+    --bg1: #0b1120;
+    --bg2: #0f172a;
+    --bg3: #1e293b;
+    --border: #1e293b;
+    --border2: #0f172a;
+    --text0: #f1f5f9;
+    --text1: #e2e8f0;
+    --text2: #94a3b8;
+    --text3: #475569;
+    --text4: #334155;
+    --accent: #38bdf8;
+    --danger: #ef4444;
+    --danger-bg: rgba(239,68,68,.12);
+    --success: #10b981;
+    --warning: #f59e0b;
+    --today: #E24B4A;
+    --radius: 10px;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Inter', sans-serif;
+    --display: 'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text1);
+    background: var(--bg0);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* ── HEADER ─────────────────────────────────── */
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    height: 58px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg0);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .logo-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, #0ea5e9, #6366f1);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--display); font-weight: 800; font-size: 17px; color: #fff;
+  }
+  .logo-text { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: -0.03em; }
+  .logo-sub { font-family: var(--mono); font-size: 10px; color: var(--text4); letter-spacing: 0.1em; margin-top: 1px; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+  .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 6px var(--success); }
+  .live-label { font-family: var(--mono); font-size: 11px; color: var(--text4); }
+
+  /* ── MAIN ───────────────────────────────────── */
+  .main { padding: 24px 28px; max-width: 1500px; margin: 0 auto; }
+
+  /* ── STATS ──────────────────────────────────── */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px; position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0;
+    width: 3px; height: 100%; border-radius: 10px 0 0 10px;
+  }
+  .stat-card:nth-child(1)::before { background: #38bdf8; }
+  .stat-card:nth-child(2)::before { background: #10b981; }
+  .stat-card:nth-child(3)::before { background: #f59e0b; }
+  .stat-card:nth-child(4)::before { background: #ef4444; }
+  .stat-lbl { font-family: var(--mono); font-size: 10px; color: var(--text3); letter-spacing: 0.08em; margin-bottom: 6px; }
+  .stat-val { font-family: var(--display); font-size: 24px; font-weight: 700; color: var(--text0); line-height: 1; }
+  .stat-sub { font-size: 11px; color: var(--text3); margin-top: 5px; }
+
+  /* ── TOOLBAR ────────────────────────────────── */
+  .toolbar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 0 14px; flex-wrap: wrap;
+  }
+  .view-btn {
+    font-family: var(--mono); font-size: 11px; padding: 5px 14px; height: 30px;
+    border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg2); color: var(--text2); cursor: pointer; transition: all .15s;
+  }
+  .view-btn.active {
+    background: #0c4a6e; color: var(--accent); border-color: var(--accent);
+  }
+  .sep { width: 1px; height: 20px; background: var(--border); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 3px; }
+  .hint { font-family: var(--mono); font-size: 10px; color: var(--text4); }
+
+  /* ── GANTT WRAP ─────────────────────────────── */
+  .gantt-wrap {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    overflow-x: auto; background: var(--bg0);
+  }
+  .gantt-inner { min-width: 960px; }
+
+  /* ── HEADER ROW ─────────────────────────────── */
+  .header-row {
+    display: flex; background: var(--bg1);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 58px; z-index: 20;
+  }
+  .lbl-hdr {
+    width: 175px; min-width: 175px; padding: 9px 14px;
+    font-family: var(--mono); font-size: 10px; color: var(--text3);
+    letter-spacing: 0.08em; border-right: 1px solid var(--border);
+  }
+  .tl-hdr { flex: 1; display: flex; }
+  .col-hdr {
+    flex: none; text-align: center;
+    font-family: var(--mono); font-size: 10px; color: var(--text3);
+    padding: 9px 2px; border-right: 1px solid var(--border2);
+    font-weight: 500; letter-spacing: 0.04em;
+  }
+  .col-hdr.today-col { color: var(--today); }
+
+  /* ── GROUP HEADER ───────────────────────────── */
+  .group-header {
+    display: flex; background: var(--bg1);
+    border-bottom: 1px solid var(--border);
+    border-top: 2px solid var(--border);
+  }
+  .group-label {
+    width: 175px; min-width: 175px; padding: 9px 14px;
+    border-right: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--display); font-size: 11px; font-weight: 700; flex-shrink: 0;
+  }
+  .g-name { font-family: var(--display); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .g-count { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-top: 2px; }
+  .cap-wrap { flex: 1; display: flex; align-items: center; padding: 0 14px; gap: 10px; }
+  .cap-outer { flex: 1; height: 5px; background: var(--bg3); border-radius: 3px; overflow: hidden; }
+  .cap-inner { height: 100%; border-radius: 3px; transition: width .4s; }
+  .cap-lbl { font-family: var(--mono); font-size: 10px; white-space: nowrap; }
+  .cap-hint { font-family: var(--mono); font-size: 10px; color: var(--text4); white-space: nowrap; }
+  .warn-badge {
+    display: inline-flex; align-items: center; gap: 3px;
+    background: var(--danger-bg); color: #fca5a5;
+    font-family: var(--mono); font-size: 10px; padding: 2px 7px; border-radius: 99px;
+  }
+  .lanes-badge {
+    font-family: var(--mono); font-size: 10px;
+    color: var(--text3); font-weight: 400;
+  }
+
+  /* ── LOAD ROW ───────────────────────────────── */
+  .load-row { display: flex; background: var(--bg1); border-bottom: 1px solid var(--border2); }
+  .load-lbl {
+    width: 175px; min-width: 175px; padding: 3px 14px 3px 22px;
+    border-right: 1px solid var(--border);
+    display: flex; align-items: center;
+    font-family: var(--mono); font-size: 10px; color: var(--text4);
+  }
+  .load-tl { flex: 1; position: relative; height: 20px; }
+
+  /* ── SWIM ROW ───────────────────────────────── */
+  .swim-row { display: flex; border-bottom: 1px solid var(--border2); min-height: 36px; align-items: stretch; }
+  .swim-row.last-lane { border-bottom: 1px solid var(--border); }
+  .swim-lbl {
+    width: 175px; min-width: 175px; padding: 5px 14px 5px 22px;
+    border-right: 1px solid var(--border);
+    display: flex; align-items: center;
+    font-family: var(--mono); font-size: 10px; color: var(--text4);
+  }
+  .swim-tl { flex: 1; position: relative; min-height: 36px; }
+
+  /* ── BARS ───────────────────────────────────── */
+  .cell-bg {
+    position: absolute; top: 0; bottom: 0;
+    border-right: 1px solid var(--border2); pointer-events: none;
+  }
+  .today-line {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: var(--today); opacity: .55; z-index: 5; pointer-events: none;
+  }
+  .bar {
+    position: absolute; top: 6px; bottom: 6px; border-radius: 5px;
+    cursor: grab; user-select: none;
+    display: flex; align-items: center; overflow: hidden; z-index: 2;
+    transition: box-shadow .12s, opacity .12s;
+  }
+  .bar:hover { z-index: 20; box-shadow: 0 3px 12px rgba(0,0,0,.3); }
+  .bar.dragging { cursor: grabbing; z-index: 30; opacity: .85; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  .bar-lbl { font-size: 10px; padding: 0 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; flex: 1; font-family: var(--sans); }
+  .rh {
+    width: 7px; min-width: 7px; height: 100%;
+    cursor: ew-resize; background: rgba(255,255,255,.18);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: all; font-size: 9px; color: rgba(255,255,255,.5);
+  }
+  .rh-l { border-radius: 5px 0 0 5px; }
+  .rh-r { border-radius: 0 5px 5px 0; }
+
+  /* ── TOOLTIP ────────────────────────────────── */
+  .tooltip {
+    position: fixed; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 16px; font-size: 12px;
+    z-index: 200; pointer-events: none;
+    box-shadow: 0 8px 32px rgba(0,0,0,.4); max-width: 280px; display: none;
+  }
+  .tt-name { font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--text0); margin-bottom: 8px; }
+  .tt-row { display: flex; justify-content: space-between; gap: 16px; color: var(--text2); margin-top: 4px; font-size: 11px; }
+  .tt-val { color: var(--text0); font-family: var(--mono); font-size: 11px; }
+
+  /* ── SCROLLBAR ──────────────────────────────── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg1); }
+  ::-webkit-scrollbar-thumb { background: var(--bg3); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo-wrap">
+    <div class="logo-mark">Q</div>
+    <div>
+      <div class="logo-text">Quipd</div>
+      <div class="logo-sub">TØNSBERG · PRODUKSJONSPLAN 2026</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="live-dot"></div>
+    <span class="live-label" id="header-summary">Laster...</span>
+  </div>
+</header>
+
+<div class="main">
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <button class="view-btn active" id="btn-week" onclick="setView('week')">Ukevisning</button>
+    <button class="view-btn" id="btn-month" onclick="setView('month')">Månedvisning</button>
+    <div class="sep"></div>
+    <div class="legend">
+      <div class="leg-item"><div class="leg-dot" style="background:#185FA5"></div>Pågår</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#B5D4F4;border:1px solid #185FA5"></div>Fakturert</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#F09595;border:1px solid #E24B4A"></div>&gt;7t/dag</div>
+      <div class="leg-item"><div class="leg-dot" style="background:#E24B4A;width:4px;border-radius:2px"></div>I dag</div>
+    </div>
+    <span class="hint" style="margin-left:8px">↔ Dra for å flytte · dra i kanter for å endre lengde</span>
+  </div>
+
+  <div class="gantt-wrap">
+    <div class="gantt-inner" id="gantt"></div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const ORDERS=[{nr:171020,bruker:"Faisal Cali Adan",mek:"Pavels",start:"2026-01-07",slutt:"2026-02-05",timer:43,verdi:220627,fakturert:true},{nr:171465,bruker:"Jonathan Simonsen",mek:"Lars Erik",start:"2026-01-12",slutt:"2026-04-20",timer:46,verdi:91038,fakturert:false},{nr:171756,bruker:"Fatemeh Jamshidi",mek:"Mahdi",start:"2026-02-09",slutt:"2026-02-12",timer:27,verdi:162992,fakturert:true},{nr:172066,bruker:"Sør-Øst PD",mek:"Lars Erik",start:"2026-01-19",slutt:"2026-01-20",timer:14,verdi:42899,fakturert:false},{nr:172293,bruker:"Nokas",mek:"Pål",start:"2026-04-17",slutt:"2026-04-27",timer:50,verdi:21750,fakturert:false},{nr:172559,bruker:"Zena Ali Husain",mek:"Mahdi",start:"2026-05-27",slutt:"2026-06-01",timer:28,verdi:208367,fakturert:false},{nr:172780,bruker:"Shauna M. Whyte",mek:"Pål",start:"2026-03-05",slutt:"2026-04-15",timer:162,verdi:391217,fakturert:true},{nr:172786,bruker:"Ludvig E. Rønningen",mek:"Pavels",start:"2026-04-09",slutt:"2026-04-16",timer:60,verdi:228492,fakturert:true},{nr:173142,bruker:"Annika Flata",mek:"Mahdi",start:"2026-04-07",slutt:"2026-04-28",timer:50,verdi:183823,fakturert:true},{nr:173153,bruker:"Emil Førli Moilanen",mek:"Lars",start:"2026-03-30",slutt:"2026-04-09",timer:18,verdi:94162,fakturert:true},{nr:173165,bruker:"Statnett",mek:"Pavels",start:"2026-04-17",slutt:"2026-05-22",timer:140,verdi:479200,fakturert:false},{nr:173378,bruker:"Jorunn R. Johansen",mek:"Pål",start:"2026-03-20",slutt:"2026-04-30",timer:114,verdi:457058,fakturert:false},{nr:173547,bruker:"Inger O. Rødsandtrø",mek:"Pål",start:"2026-05-04",slutt:"2026-06-04",timer:99,verdi:441011,fakturert:false},{nr:173597,bruker:"Jonas Nergård Odde",mek:"Lars Erik",start:"2026-06-29",slutt:"2026-07-09",timer:57,verdi:600198,fakturert:false},{nr:173994,bruker:"Porsgrunn legevakt",mek:"Lars Erik",start:"2026-03-09",slutt:"2026-03-11",timer:20,verdi:45200,fakturert:true},{nr:174416,bruker:"Hå kommune, Feier",mek:"Lars Erik",start:"2026-05-18",slutt:"2026-06-01",timer:57,verdi:135700,fakturert:false},{nr:174417,bruker:"Hå Kommune, Feier 2",mek:"Lars Erik",start:"2026-06-02",slutt:"2026-06-12",timer:57,verdi:135700,fakturert:false},{nr:174413,bruker:"Reim og Lode",mek:"Lars Erik",start:"2026-06-16",slutt:"2026-06-22",timer:28,verdi:78200,fakturert:false},{nr:174890,bruker:"Ragnvald Hartveit",mek:"Mahdi",start:"2026-04-10",slutt:"2026-04-13",timer:10,verdi:46179,fakturert:true},{nr:174892,bruker:"Anne Beate Stokken",mek:"Pavels",start:"2026-04-23",slutt:"2026-04-24",timer:8,verdi:53875,fakturert:true},{nr:174907,bruker:"Alma P. Gørrissen",mek:"Lars",start:"2026-05-18",slutt:"2026-05-18",timer:6,verdi:27916,fakturert:true},{nr:174910,bruker:"Sidsel Hestbek",mek:"Lars Erik",start:"2026-04-15",slutt:"2026-04-22",timer:31,verdi:112035,fakturert:true},{nr:174932,bruker:"Philip A. Furustad",mek:"Mahdi",start:"2026-03-25",slutt:"2026-04-16",timer:43,verdi:195986,fakturert:true},{nr:174955,bruker:"Ellen Andrea Marker",mek:"Pål",start:"2026-06-08",slutt:"2026-06-17",timer:54,verdi:300643,fakturert:false},{nr:174962,bruker:"Oskar A. Labacz-Iversen",mek:"Pål",start:"2026-05-29",slutt:"2026-06-01",timer:12,verdi:45966,fakturert:false},{nr:174964,bruker:"Linda Jørgensen",mek:"Pavels",start:"2026-06-01",slutt:"2026-06-04",timer:23,verdi:141146,fakturert:false},{nr:174966,bruker:"Amalie Rasmussen",mek:"Pål",start:"2026-05-20",slutt:"2026-05-27",timer:33,verdi:183018,fakturert:false},{nr:175111,bruker:"Merete J. Høyer-Olsen",mek:"Pål",start:"2026-03-12",slutt:"2026-03-13",timer:16,verdi:57730,fakturert:true},{nr:175200,bruker:"Aleksander Skau",mek:"Pål",start:"2026-06-19",slutt:"2026-07-03",timer:77,verdi:463777,fakturert:false},{nr:175318,bruker:"Svenn A. Bergstrøm",mek:"Lars Erik",start:"2026-05-12",slutt:"2026-05-13",timer:8,verdi:50602,fakturert:true},{nr:175417,bruker:"Hege Ceclie Haug",mek:"Lars Erik",start:"2026-11-13",slutt:"2026-11-25",timer:67,verdi:688522,fakturert:false},{nr:175677,bruker:"Mela Meliha Lupic",mek:"Mahdi",start:"2026-06-08",slutt:"2026-06-11",timer:25,verdi:78858,fakturert:false},{nr:175770,bruker:"John F. Nordfjellmark",mek:"Pavels",start:"2026-06-15",slutt:"2026-06-23",timer:48,verdi:245845,fakturert:false},{nr:176025,bruker:"Sakar M. Ahmad",mek:"Pavels",start:"2026-05-26",slutt:"2026-05-27",timer:11,verdi:0,fakturert:false},{nr:176028,bruker:"Olav Midtbø",mek:"Pavels",start:"2026-05-28",slutt:"2026-05-29",timer:14,verdi:54586,fakturert:false},{nr:176030,bruker:"Ahmed Basel Shalabi",mek:"Pål",start:"2026-11-19",slutt:"2026-11-30",timer:58,verdi:640523,fakturert:false},{nr:176033,bruker:"Vigdis I. Mathisen",mek:"Pål",start:"2026-07-06",slutt:"2026-07-16",timer:64,verdi:335680,fakturert:false},{nr:176072,bruker:"Merethe J. Høyer-Olsen",mek:"Pavels",start:"2026-06-08",slutt:"2026-06-10",timer:21,verdi:132030,fakturert:false},{nr:169966,bruker:"Meisa Saad Al-Marid",mek:"Nathan",start:"2026-02-03",slutt:"2026-02-06",timer:40,verdi:225942,fakturert:false},{nr:171463,bruker:"Kaia Fossgaard-Moser",mek:"Lars Erik",start:"2026-02-09",slutt:"2026-02-16",timer:66,verdi:379005,fakturert:false},{nr:170613,bruker:"Kristoffer Lothe",mek:"Mahdi",start:"2026-05-04",slutt:"2026-05-18",timer:74,verdi:563092,fakturert:false},{nr:173046,bruker:"Di Vin T. Mambouana",mek:"Mahdi",start:"2026-03-09",slutt:"2026-03-18",timer:50,verdi:280103,fakturert:false},{nr:167990,bruker:"Reidar Olsen",mek:"Pål",start:"2026-04-08",slutt:"2026-04-08",timer:7,verdi:33874,fakturert:true}];
+
+const EFF=7,CAP=8;
+const MEK_ORDER=["Pål","Lars Erik","Pavels","Mahdi","Lars","Nathan"];
+const MEK_C={"Pål":"#185FA5","Lars Erik":"#BA7517","Pavels":"#534AB7","Mahdi":"#0F6E56","Lars":"#993556","Nathan":"#993C1D"};
+const MEK_L={"Pål":"#B5D4F4","Lars Erik":"#FAC775","Pavels":"#CECBF6","Mahdi":"#9FE1CB","Lars":"#F4C0D1","Nathan":"#F5C4B3"};
+const MEK_INI={"Pål":"PÅ","Lars Erik":"LE","Pavels":"PA","Mahdi":"MA","Lars":"LA","Nathan":"NA"};
+
+let viewMode='week';
+let orders=ORDERS.map((o,i)=>({...o,id:i,start:new Date(o.start),slutt:new Date(o.slutt)}));
+
+function isWeekend(d){const v=d.getDay();return v===0||v===6;}
+function workdaysBetween(a,b){
+  let n=0,d=new Date(a);const end=new Date(b);
+  while(d<end){if(!isWeekend(d))n++;d=new Date(d.getTime()+86400000);}
+  return Math.max(n,1);
+}
+function daysBetween(a,b){return Math.round((b-a)/86400000);}
+function fmtNok(n){return new Intl.NumberFormat('nb-NO',{style:'currency',currency:'NOK',maximumFractionDigits:0}).format(n);}
+function fmtDate(d){return d.toLocaleDateString('nb-NO',{day:'2-digit',month:'short'});}
+function getISOWeek(d){
+  const dt=new Date(d);dt.setHours(0,0,0,0);
+  dt.setDate(dt.getDate()+3-(dt.getDay()+6)%7);
+  const w1=new Date(dt.getFullYear(),0,4);
+  return 1+Math.round(((dt-w1)/86400000-3+(w1.getDay()+6)%7)/7);
+}
+
+function packIntoLanes(mOrders){
+  const sorted=[...mOrders].sort((a,b)=>a.start-b.start);
+  const lanes=[];
+  sorted.forEach(o=>{
+    let placed=false;
+    for(let i=0;i<lanes.length;i++){
+      const last=lanes[i][lanes[i].length-1];
+      if(o.start>last.slutt){lanes[i].push(o);placed=true;break;}
+    }
+    if(!placed)lanes.push([o]);
+  });
+  return lanes;
+}
+
+function getViewRange(){
+  return viewMode==='week'
+    ?{start:new Date('2026-01-05'),end:new Date('2026-07-31')}
+    :{start:new Date('2026-01-01'),end:new Date('2026-12-31')};
+}
+function getColumns(range){
+  const cols=[];
+  if(viewMode==='week'){
+    let d=new Date(range.start);
+    while(d<=range.end){
+      cols.push({label:'U'+getISOWeek(d),start:new Date(d),end:new Date(d.getTime()+6*86400000)});
+      d=new Date(d.getTime()+7*86400000);
+    }
+  } else {
+    ['Jan','Feb','Mar','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Des'].forEach((mn,m)=>{
+      cols.push({label:mn,start:new Date(2026,m,1),end:new Date(2026,m+1,0)});
+    });
+  }
+  return cols;
+}
+function getTotalDays(cols){
+  return viewMode==='week'?cols.length*7:daysBetween(new Date('2026-01-01'),new Date('2027-01-01'));
+}
+
+function computeDailyLoad(mek){
+  const load={};
+  orders.filter(o=>o.mek===mek).forEach(o=>{
+    const wdays=workdaysBetween(o.start,new Date(o.slutt.getTime()+86400000));
+    const hpd=o.timer/wdays;
+    let d=new Date(o.start);
+    while(d<=o.slutt){
+      if(!isWeekend(d)){const k=d.toISOString().slice(0,10);load[k]=(load[k]||0)+hpd;}
+      d=new Date(d.getTime()+86400000);
+    }
+  });
+  return load;
+}
+function colLoad(load,colStart,colEnd){
+  let total=0,overDays=0,workdays=0;
+  let d=new Date(colStart);
+  while(d<=colEnd){
+    if(!isWeekend(d)){
+      workdays++;const h=load[d.toISOString().slice(0,10)]||0;
+      total+=h;if(h>EFF)overDays++;
+    }
+    d=new Date(d.getTime()+86400000);
+  }
+  return{total,overDays,workdays,avg:workdays>0?total/workdays:0};
+}
+
+function setView(v){
+  viewMode=v;
+  document.getElementById('btn-week').className='view-btn'+(v==='week'?' active':'');
+  document.getElementById('btn-month').className='view-btn'+(v==='month'?' active':'');
+  render();
+}
+
+function buildStats(){
+  const fak=orders.filter(o=>o.fakturert);
+  const nFak=orders.filter(o=>!o.fakturert);
+  let overCount=0;
+  MEK_ORDER.forEach(mek=>{
+    const load=computeDailyLoad(mek);
+    if(Object.values(load).some(h=>h>EFF))overCount++;
+  });
+  document.getElementById('header-summary').textContent=`${orders.length} ordrer · ${fmtNok(orders.reduce((s,o)=>s+o.verdi,0))} pipeline`;
+  document.getElementById('stats').innerHTML=`
+    <div class="stat-card"><div class="stat-lbl">TOTALT ORDRER</div><div class="stat-val">${orders.length}</div><div class="stat-sub">${fak.length} fakturert · ${nFak.length} pågår</div></div>
+    <div class="stat-card"><div class="stat-lbl">FAKTURERT</div><div class="stat-val" style="color:#10b981">${fmtNok(fak.reduce((s,o)=>s+o.verdi,0))}</div><div class="stat-sub">${fak.length} fullførte ordrer</div></div>
+    <div class="stat-card"><div class="stat-lbl">GJENSTÅR Å FAKTURERE</div><div class="stat-val" style="font-size:18px;color:#f59e0b">${fmtNok(nFak.reduce((s,o)=>s+o.verdi,0))}</div><div class="stat-sub">${nFak.length} ordrer i arbeid</div></div>
+    <div class="stat-card"><div class="stat-lbl">OVERBELASTEDE MEK.</div><div class="stat-val" style="color:${overCount>0?'#ef4444':'#10b981'}">${overCount} <span style="font-size:14px">av ${MEK_ORDER.length}</span></div><div class="stat-sub">${overCount>0?'Har uker over 7t/dag':'Alle innenfor kapasitet'}</div></div>`;
+}
+
+function render(){
+  buildStats();
+  const range=getViewRange();
+  const cols=getColumns(range);
+  const colW=viewMode==='week'?52:58;
+  const totalW=cols.length*colW;
+  const rangeStart=range.start;
+  const totalDays=getTotalDays(cols);
+  const today=new Date('2026-05-21');
+  const todayPct=(daysBetween(rangeStart,today)/totalDays)*100;
+  const grouped={};
+  MEK_ORDER.forEach(m=>{grouped[m]=[];});
+  orders.forEach(o=>{if(grouped[o.mek])grouped[o.mek].push(o);});
+
+  const bgCells=cols.map((c,ci)=>
+    `<div class="cell-bg" style="left:${(ci/cols.length)*100}%;width:${(1/cols.length)*100}%"></div>`
+  ).join('');
+  const todayLine=(todayPct>0&&todayPct<100)
+    ?`<div class="today-line" style="left:${todayPct}%"></div>`:'';
+
+  let html=`<div class="header-row">
+    <div class="lbl-hdr">MEKANIKER / RAD</div>
+    <div class="tl-hdr" style="width:${totalW}px;min-width:${totalW}px">
+      ${cols.map((c,ci)=>{
+        const isTodayCol=todayPct>0&&todayPct<100&&ci===Math.floor((todayPct/100)*cols.length);
+        return `<div class="col-hdr${isTodayCol?' today-col':''}" style="width:${colW}px;min-width:${colW}px">${c.label}</div>`;
+      }).join('')}
+    </div>
+  </div>`;
+
+  MEK_ORDER.forEach(mek=>{
+    const mOrders=grouped[mek];
+    if(!mOrders||mOrders.length===0)return;
+    const c=MEK_C[mek],cl=MEK_L[mek];
+    const load=computeDailyLoad(mek);
+    const colStats=cols.map(col=>colLoad(load,col.start,col.end));
+    const totalTimer=mOrders.reduce((s,o)=>s+o.timer,0);
+    const fakCount=mOrders.filter(o=>o.fakturert).length;
+    const overColCount=colStats.filter(cs=>cs.overDays>0).length;
+    let totalLoad=0,totalWd=0;
+    colStats.forEach(cs=>{totalLoad+=cs.total;totalWd+=cs.workdays;});
+    const utilPct=totalWd>0?Math.min((totalLoad/(totalWd*EFF))*100,130):0;
+    const barColor=utilPct>100?'#D85A30':utilPct>80?'#BA7517':c;
+    const lanes=packIntoLanes(mOrders);
+    const laneCount=lanes.length;
+
+    html+=`<div class="group-header">
+      <div class="group-label">
+        <div class="avatar" style="background:${cl};color:${c}">${MEK_INI[mek]}</div>
+        <div>
+          <div class="g-name" style="color:${c}">${mek}
+            ${laneCount>1?`<span class="lanes-badge">${laneCount} rader</span>`:''}
+            ${overColCount>0?`<span class="warn-badge">⚠ ${overColCount} uker &gt;7t</span>`:''}
+          </div>
+          <div class="g-count">${mOrders.length} ordrer · ${totalTimer}t · ${fakCount} fakturert</div>
+        </div>
+      </div>
+      <div class="cap-wrap" style="width:${totalW}px">
+        <span style="font-family:var(--mono);font-size:10px;color:#334155;white-space:nowrap">Kap. (7t/dag):</span>
+        <div class="cap-outer"><div class="cap-inner" style="width:${Math.min(utilPct,100)}%;background:${barColor}"></div></div>
+        <div class="cap-lbl" style="color:${utilPct>100?'#ef4444':utilPct>80?'#f59e0b':'#475569'}">${Math.round(utilPct)}%</div>
+        <span class="cap-hint">8t synlig · 7t eff.</span>
+      </div>
+    </div>`;
+
+    html+=`<div class="load-row">
+      <div class="load-lbl">Daglig belastning</div>
+      <div class="load-tl" style="width:${totalW}px;min-width:${totalW}px">
+        ${cols.map((col,ci)=>{
+          const cs=colStats[ci];
+          const pct=Math.min((cs.avg/CAP)*100,100);
+          const effPct=(EFF/CAP)*100;
+          const over=cs.avg>EFF;
+          const bg=over?'#F09595':cs.avg>EFF*0.85?'#FAC775':cl;
+          return `<div style="position:absolute;left:${(ci/cols.length)*100}%;width:${(1/cols.length)*100}%;top:3px;bottom:3px;padding:0 1px">
+            <div style="position:relative;height:100%;background:#0b1120;border-radius:2px;border:1px solid #1e293b;overflow:hidden">
+              <div style="position:absolute;left:0;top:0;bottom:0;width:${pct}%;background:${bg};border-radius:2px"></div>
+              <div style="position:absolute;left:${effPct}%;top:0;bottom:0;width:1px;background:${c};opacity:.4"></div>
+              ${over?`<div style="position:absolute;right:1px;top:0;bottom:0;display:flex;align-items:center;font-size:9px;color:#A32D2D;font-family:var(--mono)">${cs.avg.toFixed(1)}t</div>`:''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>`;
+
+    lanes.forEach((laneOrders,laneIdx)=>{
+      const isLast=laneIdx===lanes.length-1;
+      html+=`<div class="swim-row${isLast?' last-lane':''}">
+        <div class="swim-lbl">${laneCount>1?`Rad ${laneIdx+1}`:''}</div>
+        <div class="swim-tl" style="width:${totalW}px;min-width:${totalW}px">
+          ${bgCells}${todayLine}
+          ${laneOrders.map(o=>{
+            const idx=orders.indexOf(o);
+            const oStart=o.start<rangeStart?rangeStart:o.start;
+            const startOff=daysBetween(rangeStart,oStart);
+            const endOff=daysBetween(rangeStart,o.slutt)+1;
+            const lp=(startOff/totalDays)*100;
+            const wp=Math.max(0.4,(endOff-startOff)/totalDays*100);
+            const wdays=workdaysBetween(o.start,new Date(o.slutt.getTime()+86400000));
+            const hpd=o.timer/wdays;
+            const over=hpd>EFF;
+            const barBg=o.fakturert?cl:c;
+            const barText=o.fakturert?c:'#ffffff';
+            const bdr=over?'#E24B4A':c;
+            const shd=over?`inset 0 0 0 2px rgba(226,75,74,.4)`:'none';
+            return `<div class="bar" id="bar-${idx}" data-idx="${idx}"
+              style="left:${lp}%;width:${wp}%;background:${barBg};border:1px solid ${bdr};color:${barText};box-shadow:${shd}">
+              <div class="rh rh-l" data-idx="${idx}" data-side="l">&#8942;</div>
+              <div class="bar-lbl">${o.bruker} · ${o.timer}t${o.fakturert?' ✓':''}${over?' ⚠':''}</div>
+              <div class="rh rh-r" data-idx="${idx}" data-side="r">&#8942;</div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+    });
+  });
+
+  document.getElementById('gantt').innerHTML=html;
+  attachEvents(rangeStart,totalDays);
+}
+
+function updateBar(idx,rangeStart,totalDays){
+  const o=orders[idx];
+  const oStart=o.start<rangeStart?rangeStart:o.start;
+  const startOff=daysBetween(rangeStart,oStart);
+  const endOff=daysBetween(rangeStart,o.slutt)+1;
+  const lp=(startOff/totalDays)*100;
+  const wp=Math.max(0.4,(endOff-startOff)/totalDays*100);
+  const bar=document.getElementById(`bar-${idx}`);
+  if(bar){bar.style.left=lp+'%';bar.style.width=wp+'%';}
+}
+
+function attachEvents(rangeStart,totalDays){
+  const tt=document.getElementById('tooltip');
+  let drag=null;
+
+  document.querySelectorAll('.bar').forEach(bar=>{
+    bar.addEventListener('mouseenter',e=>{
+      const o=orders[parseInt(bar.dataset.idx)];if(!o)return;
+      const wdays=workdaysBetween(o.start,new Date(o.slutt.getTime()+86400000));
+      const hpd=o.timer/wdays;const over=hpd>EFF;
+      tt.style.display='block';
+      tt.innerHTML=`<div class="tt-name">${o.bruker}</div>
+        <div class="tt-row"><span>Ordre</span><span class="tt-val">#${o.nr}</span></div>
+        <div class="tt-row"><span>Mekaniker</span><span class="tt-val">${o.mek}</span></div>
+        <div class="tt-row"><span>Periode</span><span class="tt-val">${fmtDate(o.start)} – ${fmtDate(o.slutt)}</span></div>
+        <div class="tt-row"><span>Arbeidsdager</span><span class="tt-val">${wdays} dager</span></div>
+        <div class="tt-row"><span>Timer totalt</span><span class="tt-val">${o.timer}t</span></div>
+        <div class="tt-row"><span>Timer per dag</span><span class="tt-val" style="color:${over?'#ef4444':''}">${hpd.toFixed(1)}t / 7t eff.${over?' ⚠':''}</span></div>
+        <div class="tt-row"><span>Verdi</span><span class="tt-val">${o.verdi?fmtNok(o.verdi):'—'}</span></div>
+        <div class="tt-row"><span>Status</span><span class="tt-val" style="color:${o.fakturert?'#10b981':'#38bdf8'}">${o.fakturert?'Fakturert ✓':'Pågår'}</span></div>`;
+    });
+    bar.addEventListener('mousemove',e=>{tt.style.left=(e.clientX+14)+'px';tt.style.top=(e.clientY-10)+'px';});
+    bar.addEventListener('mouseleave',()=>tt.style.display='none');
+    bar.addEventListener('mousedown',e=>{
+      if(e.target.classList.contains('rh'))return;
+      e.preventDefault();
+      const idx=parseInt(bar.dataset.idx);const o=orders[idx];
+      const rect=bar.closest('.swim-tl').getBoundingClientRect();
+      drag={type:'move',idx,duration:daysBetween(o.start,o.slutt),
+        startX:e.clientX,startDay:daysBetween(rangeStart,o.start),rect};
+      bar.classList.add('dragging');
+    });
+  });
+
+  document.querySelectorAll('.rh').forEach(h=>{
+    h.addEventListener('mousedown',e=>{
+      e.preventDefault();e.stopPropagation();
+      const idx=parseInt(h.dataset.idx);const o=orders[idx];
+      const rect=h.closest('.swim-tl').getBoundingClientRect();
+      drag={type:'resize',idx,side:h.dataset.side,startX:e.clientX,
+        origStart:new Date(o.start),origSlutt:new Date(o.slutt),rect};
+      document.getElementById(`bar-${idx}`)?.classList.add('dragging');
+    });
+  });
+
+  document.addEventListener('mousemove',e=>{
+    if(!drag)return;
+    const o=orders[drag.idx];
+    const ppd=drag.rect.width/totalDays;
+    const delta=Math.round((e.clientX-drag.startX)/ppd);
+    if(drag.type==='move'){
+      const nd=Math.max(0,drag.startDay+delta);
+      o.start=new Date(rangeStart.getTime()+nd*86400000);
+      o.slutt=new Date(o.start.getTime()+drag.duration*86400000);
+    } else if(drag.side==='r'){
+      const ns=new Date(drag.origSlutt.getTime()+delta*86400000);
+      if(ns>o.start)o.slutt=ns;
+    } else {
+      const ns=new Date(drag.origStart.getTime()+delta*86400000);
+      if(ns<o.slutt)o.start=ns;
+    }
+    updateBar(drag.idx,rangeStart,totalDays);
+    buildStats();
+  });
+
+  document.addEventListener('mouseup',()=>{
+    if(drag){
+      document.querySelectorAll('.bar.dragging').forEach(b=>b.classList.remove('dragging'));
+      drag=null;tt.style.display='none';
+      render();
+    }
+  });
+}
+
+render();
+</script>
+</body>
+</html>
